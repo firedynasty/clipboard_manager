@@ -638,6 +638,10 @@ function App() {
         <h1>Clipboard Manager</h1>
 
         <div className="tools-section">
+          <a href="https://vercel-csv-loader.vercel.app/loader?profile=snippets" className="tool-link">
+            <span className="tool-name">CSV Snippets</span>
+            <span className="tool-desc">Open the CSV loader (Google sign in as Coder). Click a table to copy its contents to the clipboard.</span>
+          </a>
           <a href="/accumulator" className="tool-link">
             <span className="tool-name">Clipboard Accumulator</span>
             <span className="tool-desc">Append clipboard snippets into a single scrollable collection you can copy or download.</span>
@@ -658,15 +662,15 @@ function App() {
             <span className="tool-name">Path Links</span>
             <span className="tool-desc">Quick access to filesystem paths. Type a number or search by label to copy.</span>
           </a>
-          <a href="/qr_bridge" className="tool-link">
-            <span className="tool-name">QR Bridge</span>
-            <span className="tool-desc">Generate QR codes from text or URLs. Scan to view content instantly.</span>
-          </a>
           <div className="tool-dropdown">
             <button className="tool-dropdown-toggle" onClick={(e) => {
               e.currentTarget.parentElement.classList.toggle('open');
             }}>More Tools ▾</button>
             <div className="tool-dropdown-menu">
+              <a href="/qr_bridge" className="tool-link">
+                <span className="tool-name">QR Bridge</span>
+                <span className="tool-desc">Generate QR codes from text or URLs. Scan to view content instantly.</span>
+              </a>
               <a href="/splitter" className="tool-link">
                 <span className="tool-name">Text Splitter</span>
                 <span className="tool-desc">Split markdown or structured text into individual sections and download each as a .txt file.</span>
