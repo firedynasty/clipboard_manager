@@ -610,6 +610,7 @@ function App() {
 
             <div className="mobile-menu-section-title">Tools</div>
             <div className="mobile-menu-grid">
+              <a href="/time_clock" className="mobile-menu-item">Time Clock</a>
               <a href="/accumulator" className="mobile-menu-item">Clipboard Accumulator</a>
               <a href="/saved_text" className="mobile-menu-item">Saved Text</a>
               <a href="/latest_screenshot.html" className="mobile-menu-item">Latest Screenshot</a>
@@ -641,6 +642,10 @@ function App() {
           <a href="https://vercel-csv-loader.vercel.app/loader?profile=snippets" className="tool-link">
             <span className="tool-name">CSV Snippets</span>
             <span className="tool-desc">Open the CSV loader (Google sign in as Coder). Click a table to copy its contents to the clipboard.</span>
+          </a>
+          <a href="/time_clock" className="tool-link">
+            <span className="tool-name">Time Clock</span>
+            <span className="tool-desc">Clock in and out, see total hours worked and the time you hit your target.</span>
           </a>
           <a href="/accumulator" className="tool-link">
             <span className="tool-name">Clipboard Accumulator</span>

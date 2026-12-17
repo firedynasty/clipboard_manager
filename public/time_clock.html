@@ -1,0 +1,2389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Time Clock</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --text-subtle: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --danger-soft: #fef2f2;
+      --success: #059669;
+      --success-bg: #ecfdf5;
+      --success-border: #a7f3d0;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      padding: 16px 12px 48px;
+    }
+
+    .app {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding: 4px 4px;
+    }
+
+    .header-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .header-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-date {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .status-pill.is-in {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+      color: var(--success);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-subtle);
+    }
+
+    .status-pill.is-in .status-dot {
+      background: var(--success);
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.2);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(1.15); }
+    }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      background: #e9eef5;
+      padding: 4px;
+      border-radius: 14px;
+      margin-bottom: 16px;
+      position: sticky;
+      top: 8px;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 10px 6px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+      min-height: 42px;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .card.target-reached {
+      background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 65%);
+      border-color: var(--success-border);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* Big Clock Buttons */
+    .clock-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .clock-btn {
+      appearance: none;
+      border: none;
+      border-radius: 14px;
+      padding: 18px 14px;
+      min-height: 76px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .clock-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .clock-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .clock-btn-in {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+
+    .clock-btn-in:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .clock-btn-out {
+      background: var(--danger);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.22);
+    }
+
+    .clock-btn-out:hover:not(:disabled) {
+      background: var(--danger-hover);
+    }
+
+    .clock-btn-main {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .clock-btn-sub {
+      font-size: 0.78rem;
+      font-weight: 500;
+      opacity: 0.9;
+    }
+
+    /* Live Hero Stats */
+    .today-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .hero-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .hero-time {
+      font-size: clamp(2.15rem, 7vw, 2.85rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      color: var(--text);
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .hero-seconds {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .reached-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--success);
+      color: #ffffff;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(5, 150, 105, 0.25);
+    }
+
+    .extra-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 8px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--success-bg);
+      border: 1px solid var(--success-border);
+      color: var(--success);
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    /* Progress Bar */
+    .progress-wrap {
+      margin-bottom: 16px;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      border-radius: 999px;
+      transition: width 0.35s ease, background 0.25s ease;
+    }
+
+    .card.target-reached .progress-fill {
+      background: var(--success);
+    }
+
+    /* Stat Grid */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+    }
+
+    .card.target-reached .stat-box.highlight-box {
+      background: #ffffff;
+      border-color: var(--success-border);
+    }
+
+    .stat-box-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .stat-box-value {
+      font-size: clamp(1.02rem, 3.3vw, 1.2rem);
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .stat-box-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Notice Banner */
+    .notice {
+      background: var(--primary-soft);
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .notice.overnight {
+      background: var(--warning-soft);
+      border-color: #fde68a;
+      color: #92400e;
+    }
+
+    /* Buttons */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover {
+      background: var(--surface-muted);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      border-color: #fecaca;
+      color: var(--danger);
+    }
+
+    .btn-danger:hover {
+      background: #fee2e2;
+    }
+
+    .btn-danger-solid {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-danger-solid:hover {
+      background: var(--danger-hover);
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      min-height: 32px;
+      border-radius: 8px;
+    }
+
+    /* Forms */
+    .entry-form {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .form-grid.three {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      font-family: inherit;
+      font-size: 0.94rem;
+      color: var(--text);
+      background: #ffffff;
+      min-height: 40px;
+    }
+
+    .input:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--primary);
+    }
+
+    .form-hint {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    .form-preview {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--primary);
+      margin-top: 6px;
+    }
+
+    .form-error {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--danger);
+      margin-top: 6px;
+    }
+
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    /* Entry List */
+    .entries-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .entry-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 13px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+
+    .entry-row.is-active {
+      border-color: #93c5fd;
+      background: #f8fbff;
+    }
+
+    .entry-main {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .entry-times {
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .badge-live {
+      background: var(--success-bg);
+      color: var(--success);
+      border: 1px solid var(--success-border);
+    }
+
+    .badge-overnight {
+      background: var(--warning-soft);
+      color: var(--warning);
+      border: 1px solid #fde68a;
+    }
+
+    .badge-target {
+      background: var(--success-bg);
+      color: var(--success);
+      border: 1px solid var(--success-border);
+    }
+
+    .entry-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .entry-duration {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .entry-btns {
+      display: flex;
+      gap: 5px;
+    }
+
+    .break-divider {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      padding: 0 6px;
+    }
+
+    .break-divider::before,
+    .break-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 26px 14px;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    /* History */
+    .history-day-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .history-day-title {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .history-day-total {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    /* Summary */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .summary-big {
+      font-size: clamp(1.8rem, 6vw, 2.3rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 4px 0 6px;
+    }
+
+    .summary-meta {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .week-chart {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      align-items: end;
+      height: 168px;
+      padding-top: 24px;
+      margin-top: 8px;
+    }
+
+    .chart-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      gap: 5px;
+    }
+
+    .chart-val {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      min-height: 14px;
+    }
+
+    .chart-bar-wrap {
+      width: 100%;
+      max-width: 36px;
+      flex: 1;
+      background: #f1f5f9;
+      border-radius: 8px;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+
+    .chart-bar {
+      width: 100%;
+      background: var(--primary);
+      border-radius: 8px 8px 0 0;
+      transition: height 0.3s ease;
+    }
+
+    .chart-bar.met {
+      background: var(--success);
+    }
+
+    .chart-day {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .chart-col.is-today .chart-day {
+      color: var(--primary);
+      font-weight: 800;
+    }
+
+    /* Settings */
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .setting-row:first-child {
+      padding-top: 0;
+    }
+
+    .setting-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .setting-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-width: 340px;
+    }
+
+    .setting-name {
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .setting-desc {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: #e9eef5;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 3px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: #ffffff;
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    .target-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .preset-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-muted);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .preset-btn.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+    }
+
+    .modal-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .modal-body {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Mobile tweaks */
+    @media (max-width: 520px) {
+      body {
+        padding: 12px 10px 40px;
+      }
+      .card {
+        padding: 15px;
+      }
+      .stat-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .stat-grid .stat-box:last-child {
+        grid-column: span 2;
+      }
+      .summary-grid {
+        grid-template-columns: 1fr;
+      }
+      .form-grid,
+      .form-grid.three {
+        grid-template-columns: 1fr;
+      }
+      .entry-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .entry-right {
+        justify-content: space-between;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-title-wrap">
+        <div class="header-title">
+          <span>Time Clock</span>
+        </div>
+        <div class="header-date tabular" id="header-clock"></div>
+      </div>
+      <div class="status-pill" id="status-pill">
+        <span class="status-dot"></span>
+        <span id="status-text">Clocked Out</span>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Time Clock Views">
+      <button class="tab-btn active" data-tab="today" role="tab" aria-selected="true">Today</button>
+      <button class="tab-btn" data-tab="history" role="tab" aria-selected="false">History</button>
+      <button class="tab-btn" data-tab="summary" role="tab" aria-selected="false">Summary</button>
+      <button class="tab-btn" data-tab="settings" role="tab" aria-selected="false">Settings</button>
+    </nav>
+
+    <!-- TODAY TAB -->
+    <section class="tab-panel active" id="tab-today" role="tabpanel">
+      <div class="card">
+        <div class="clock-actions">
+          <button class="clock-btn clock-btn-in" id="btn-clock-in" type="button">
+            <span class="clock-btn-main">Clock In</span>
+            <span class="clock-btn-sub" id="clock-in-sub">Record current time</span>
+          </button>
+          <button class="clock-btn clock-btn-out" id="btn-clock-out" type="button">
+            <span class="clock-btn-main">Clock Out</span>
+            <span class="clock-btn-sub" id="clock-out-sub">Take a break or end day</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="today-notice-area"></div>
+
+      <div class="card" id="today-summary-card">
+        <div class="today-top">
+          <div>
+            <div class="hero-label">Worked Today</div>
+            <div class="hero-time tabular" id="today-total-display">0h 00m</div>
+          </div>
+          <div id="target-reached-area" style="text-align: right;"></div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-meta">
+            <span id="progress-label">0% of 4h target</span>
+            <span class="tabular" id="progress-fraction">0h 00m / 4h 00m</span>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-box highlight-box">
+            <div class="stat-box-label" id="target-hit-label">Target Hit Time</div>
+            <div class="stat-box-value tabular" id="target-hit-value">--</div>
+            <div class="stat-box-sub" id="target-hit-sub"></div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-label" id="remaining-label">Time Remaining</div>
+            <div class="stat-box-value tabular" id="remaining-value">--</div>
+            <div class="stat-box-sub" id="remaining-sub"></div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-label">Daily Target</div>
+            <div class="stat-box-value tabular" id="target-setting-value">4h 00m</div>
+            <div class="stat-box-sub"><button type="button" id="btn-goto-settings" style="background:none;border:none;color:var(--primary);font:inherit;font-weight:600;cursor:pointer;padding:0;">Change target</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Today's Entries</h2>
+          <button class="btn btn-sm" id="btn-toggle-add-today" type="button">+ Type Time</button>
+        </div>
+
+        <div id="add-today-form-wrap" style="display: none;"></div>
+        <div id="today-entries-list" class="entries-list"></div>
+      </div>
+    </section>
+
+    <!-- HISTORY TAB -->
+    <section class="tab-panel" id="tab-history" role="tabpanel">
+      <div class="card">
+        <div class="card-header" style="margin-bottom: 0;">
+          <div>
+            <h2 class="card-title">Past Days</h2>
+            <div style="font-size: 0.82rem; color: var(--text-muted);" id="history-subtitle">Your previous workdays and shifts</div>
+          </div>
+          <button class="btn btn-sm" id="btn-toggle-add-history" type="button">+ Add Past Entry</button>
+        </div>
+        <div id="add-history-form-wrap" style="display: none; margin-top: 14px;"></div>
+      </div>
+
+      <div id="history-list" style="display: flex; flex-direction: column; gap: 12px;"></div>
+    </section>
+
+    <!-- SUMMARY TAB -->
+    <section class="tab-panel" id="tab-summary" role="tabpanel">
+      <div class="summary-grid">
+        <div class="card">
+          <div class="hero-label">This Week</div>
+          <div class="summary-big tabular" id="summary-week-total">0h 00m</div>
+          <div class="summary-meta" id="summary-week-meta"></div>
+        </div>
+        <div class="card">
+          <div class="hero-label">This Month</div>
+          <div class="summary-big tabular" id="summary-month-total">0h 00m</div>
+          <div class="summary-meta" id="summary-month-meta"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">This Week Daily Breakdown</h2>
+          <span style="font-size: 0.8rem; color: var(--text-muted);" id="summary-target-note"></span>
+        </div>
+        <div class="week-chart" id="week-chart"></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS TAB -->
+    <section class="tab-panel" id="tab-settings" role="tabpanel">
+      <div class="card">
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Daily Target Hours</div>
+            <div class="setting-desc">How many hours you aim to work each day (e.g. 4 or 7.5).</div>
+          </div>
+          <div class="target-control">
+            <input type="number" id="setting-target-hours" class="input tabular" min="0.25" max="24" step="0.25" style="width: 88px;" />
+            <button type="button" class="preset-btn" data-preset="4">4h</button>
+            <button type="button" class="preset-btn" data-preset="6">6h</button>
+            <button type="button" class="preset-btn" data-preset="8">8h</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Clock Format</div>
+            <div class="setting-desc">Choose 12-hour (AM/PM) or 24-hour display across the app.</div>
+          </div>
+          <div class="segmented" role="group" aria-label="Clock Format">
+            <button type="button" class="seg-btn" id="fmt-12h" data-fmt="12">12-hour</button>
+            <button type="button" class="seg-btn" id="fmt-24h" data-fmt="24">24-hour</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Week Starts On</div>
+            <div class="setting-desc">Used for the weekly total and breakdown on the Summary tab.</div>
+          </div>
+          <div class="segmented" role="group" aria-label="Week Starts On">
+            <button type="button" class="seg-btn" id="wk-mon" data-wk="1">Monday</button>
+            <button type="button" class="seg-btn" id="wk-sun" data-wk="0">Sunday</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Export to CSV</div>
+            <div class="setting-desc" id="export-desc">Download all recorded entries as a spreadsheet-ready CSV file.</div>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-export-csv">Export CSV</button>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">Clear All Data</div>
+            <div class="setting-desc">Permanently delete all clock-in and clock-out entries from this browser.</div>
+          </div>
+          <button type="button" class="btn btn-danger" id="btn-clear-data">Clear Data</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <div class="modal-title" id="modal-title">Clear all time clock data?</div>
+      <div class="modal-body" id="modal-body">
+        This will permanently delete all saved entries from today and past days. This action cannot be undone.
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="modal-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger-solid" id="modal-confirm">Yes, Clear All Data</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "time_clock_app_v1";
+
+      const DEFAULT_STATE = {
+        entries: [], // { id, dateKey, startTs, endTs }
+        settings: {
+          targetHours: 4,
+          use24h: false,
+          weekStartsOn: 1 // 1 = Monday, 0 = Sunday
+        },
+        activeTab: "today",
+        lastOvernightNotice: null // { dateKey, startTs, endTs }
+      };
+
+      let state = loadState();
+      let editingEntryId = null;
+      let addingToday = false;
+      let addingHistory = false;
+      let noticeMessage = null;
+
+      // ---------- Persistence ----------
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredCloneCompat(DEFAULT_STATE);
+          const parsed = JSON.parse(raw);
+          const entries = Array.isArray(parsed.entries)
+            ? parsed.entries.filter(isValidStoredEntry).map((e) => ({
+                id: String(e.id),
+                dateKey: String(e.dateKey),
+                startTs: Number(e.startTs),
+                endTs: e.endTs === null || e.endTs === undefined ? null : Number(e.endTs)
+              }))
+            : [];
+          const s = parsed.settings || {};
+          const targetHours = clampTargetHours(Number(s.targetHours));
+          return {
+            entries,
+            settings: {
+              targetHours: Number.isFinite(targetHours) ? targetHours : 4,
+              use24h: Boolean(s.use24h),
+              weekStartsOn: s.weekStartsOn === 0 ? 0 : 1
+            },
+            activeTab: ["today", "history", "summary", "settings"].includes(parsed.activeTab)
+              ? parsed.activeTab
+              : "today",
+            lastOvernightNotice: parsed.lastOvernightNotice || null
+          };
+        } catch {
+          return structuredCloneCompat(DEFAULT_STATE);
+        }
+      }
+
+      function structuredCloneCompat(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function isValidStoredEntry(e) {
+        return (
+          e &&
+          typeof e === "object" &&
+          typeof e.dateKey === "string" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(e.dateKey) &&
+          Number.isFinite(Number(e.startTs)) &&
+          (e.endTs === null || e.endTs === undefined || Number.isFinite(Number(e.endTs)))
+        );
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+          // Ignore storage quota / privacy mode errors gracefully
+        }
+      }
+
+      function clampTargetHours(val) {
+        if (!Number.isFinite(val) || val <= 0) return 4;
+        return Math.min(24, Math.max(0.25, Math.round(val * 100) / 100));
+      }
+
+      // ---------- Date & Time Helpers ----------
+      function toDateKey(ts) {
+        const d = new Date(ts);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+      }
+
+      function dateFromKey(dateKey, hours = 0, minutes = 0, seconds = 0) {
+        const [y, m, d] = dateKey.split("-").map(Number);
+        return new Date(y, m - 1, d, hours, minutes, seconds, 0);
+      }
+
+      function addDaysToKey(dateKey, deltaDays) {
+        const d = dateFromKey(dateKey);
+        d.setDate(d.getDate() + deltaDays);
+        return toDateKey(d.getTime());
+      }
+
+      function formatClockTime(ts, includeSeconds = false) {
+        const d = new Date(ts);
+        const h24 = d.getHours();
+        const mins = String(d.getMinutes()).padStart(2, "0");
+        const secs = String(d.getSeconds()).padStart(2, "0");
+        if (state.settings.use24h) {
+          const hh = String(h24).padStart(2, "0");
+          return includeSeconds ? `${hh}:${mins}:${secs}` : `${hh}:${mins}`;
+        }
+        const period = h24 >= 12 ? "PM" : "AM";
+        const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+        return includeSeconds ? `${h12}:${mins}:${secs} ${period}` : `${h12}:${mins} ${period}`;
+      }
+
+      function formatDateHeading(dateKey) {
+        const d = dateFromKey(dateKey);
+        return d.toLocaleDateString(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          year: "numeric"
+        });
+      }
+
+      function formatShortDate(dateKey) {
+        const d = dateFromKey(dateKey);
+        return d.toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric"
+        });
+      }
+
+      function formatDurationHM(ms) {
+        const safe = Math.max(0, ms);
+        const totalMinutes = Math.floor(safe / 60000);
+        const hours = Math.floor(totalMinutes / 60);
+        const mins = totalMinutes % 60;
+        return `${hours}h ${String(mins).padStart(2, "0")}m`;
+      }
+
+      function formatEntryDuration(ms) {
+        const safe = Math.max(0, ms);
+        const totalSeconds = Math.floor(safe / 1000);
+        if (totalSeconds > 0 && totalSeconds < 60) {
+          return `${totalSeconds}s`;
+        }
+        return formatDurationHM(safe);
+      }
+
+      function formatTargetHoursText(hours) {
+        const rounded = Math.round(hours * 100) / 100;
+        const unit = rounded === 1 ? "hour" : "hours";
+        return `${rounded} ${unit}`;
+      }
+
+      function formatTargetHoursShort(hours) {
+        return formatDurationHM(hours * 3600000);
+      }
+
+      /**
+       * Parses flexible human time inputs like:
+       * "10:06 AM", "2:06pm", "14:06", "0905", "10am", "10:06:30 PM"
+       */
+      function parseTimeInput(raw) {
+        const str = (raw || "").trim().toLowerCase().replace(/\./g, "");
+        if (!str) return { ok: false, error: "Please enter a time." };
+
+        const match = str.match(/^(\d{1,2})(?::(\d{2})(?::(\d{2}))?)?\s*(am|pm|a|p)?$/i);
+        let hours, minutes, seconds = 0, meridiem = null;
+
+        if (match) {
+          hours = Number(match[1]);
+          minutes = match[2] !== undefined ? Number(match[2]) : 0;
+          seconds = match[3] !== undefined ? Number(match[3]) : 0;
+          meridiem = match[4] ? match[4][0].toLowerCase() : null;
+          // Support 4-digit compact format like "1006" or "1406" when no colon and 3-4 digits
+        } else {
+          const compact = str.match(/^(\d{3,4})\s*(am|pm|a|p)?$/i);
+          if (!compact) {
+            return { ok: false, error: 'Try formats like "10:06 AM" or "14:06".' };
+          }
+          const digits = compact[1];
+          const splitAt = digits.length === 3 ? 1 : 2;
+          hours = Number(digits.slice(0, splitAt));
+          minutes = Number(digits.slice(splitAt));
+          meridiem = compact[2] ? compact[2][0].toLowerCase() : null;
+        }
+
+        if (minutes < 0 || minutes > 59 || seconds < 0 || seconds > 59) {
+          return { ok: false, error: "Minutes and seconds must be 00–59." };
+        }
+
+        if (meridiem) {
+          if (hours < 1 || hours > 12) {
+            return { ok: false, error: "For AM/PM times, hours must be 1–12." };
+          }
+          if (meridiem === "a") {
+            hours = hours === 12 ? 0 : hours;
+          } else {
+            hours = hours === 12 ? 12 : hours + 12;
+          }
+        } else {
+          if (hours < 0 || hours > 23) {
+            return { ok: false, error: "Hours must be 0–23." };
+          }
+        }
+
+        return { ok: true, hours, minutes, seconds };
+      }
+
+      function buildStartEndTimestamps(dateKey, inParsed, outParsed) {
+        const startDate = dateFromKey(dateKey, inParsed.hours, inParsed.minutes, inParsed.seconds);
+        const startTs = startDate.getTime();
+        if (!outParsed) {
+          return { startTs, endTs: null, crossesMidnight: false };
+        }
+        let endDate = dateFromKey(dateKey, outParsed.hours, outParsed.minutes, outParsed.seconds);
+        let crossesMidnight = false;
+        if (endDate.getTime() < startTs) {
+          endDate.setDate(endDate.getDate() + 1);
+          crossesMidnight = true;
+        }
+        return { startTs, endTs: endDate.getTime(), crossesMidnight };
+      }
+
+      function findOverlap(startTs, endTs, excludeId = null, now = Date.now()) {
+        const effEnd = endTs === null ? Math.max(now, startTs) : endTs;
+        for (const e of state.entries) {
+          if (e.id === excludeId) continue;
+          const eEnd = e.endTs === null ? Math.max(now, e.startTs) : e.endTs;
+          // Allow touching endpoints (a.end === b.start)
+          if (startTs < eEnd && effEnd > e.startTs) {
+            return e;
+          }
+        }
+        return null;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function uid() {
+        return "e_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+      }
+
+      // ---------- Core Calculations ----------
+      function getActiveEntry() {
+        return state.entries.find((e) => e.endTs === null) || null;
+      }
+
+      function getEntryDurationMs(entry, now = Date.now()) {
+        const end = entry.endTs === null ? now : entry.endTs;
+        return Math.max(0, end - entry.startTs);
+      }
+
+      function getTodayEntries(todayKey, activeEntry) {
+        const list = state.entries.filter(
+          (e) => e.dateKey === todayKey || (activeEntry && e.id === activeEntry.id)
+        );
+        return list.slice().sort((a, b) => a.startTs - b.startTs);
+      }
+
+      function computeTargetHitTs(entries, targetMs) {
+        let acc = 0;
+        for (const e of entries) {
+          if (e.endTs !== null) {
+            const dur = Math.max(0, e.endTs - e.startTs);
+            if (acc < targetMs && acc + dur >= targetMs) {
+              return e.startTs + (targetMs - acc);
+            }
+            acc += dur;
+          } else {
+            return e.startTs + Math.max(0, targetMs - acc);
+          }
+        }
+        return null;
+      }
+
+      function crossesMidnight(entry) {
+        if (entry.endTs === null) {
+          return toDateKey(entry.startTs) !== toDateKey(Date.now());
+        }
+        return toDateKey(entry.startTs) !== toDateKey(entry.endTs);
+      }
+
+      // ---------- Actions ----------
+      function clockInNow() {
+        if (getActiveEntry()) return;
+        const now = Date.now();
+        const todayKey = toDateKey(now);
+        const overlap = findOverlap(now, null, null, now);
+        if (overlap) {
+          noticeMessage = `Cannot clock in: current time overlaps with ${formatClockTime(overlap.startTs)} – ${formatClockTime(overlap.endTs)}.`;
+          render();
+          return;
+        }
+        state.entries.push({
+          id: uid(),
+          dateKey: todayKey,
+          startTs: now,
+          endTs: null
+        });
+        state.lastOvernightNotice = null;
+        noticeMessage = null;
+        addingToday = false;
+        saveState();
+        render();
+      }
+
+      function clockOutNow() {
+        const active = getActiveEntry();
+        if (!active) return;
+        const now = Date.now();
+        if (now < active.startTs) {
+          noticeMessage = "Current time is earlier than your clock-in time. Edit the entry instead.";
+          render();
+          return;
+        }
+        active.endTs = now;
+        const todayKey = toDateKey(now);
+        if (active.dateKey !== todayKey) {
+          state.lastOvernightNotice = {
+            dateKey: active.dateKey,
+            startTs: active.startTs,
+            endTs: active.endTs
+          };
+        }
+        noticeMessage = null;
+        saveState();
+        render();
+      }
+
+      function deleteEntry(id) {
+        state.entries = state.entries.filter((e) => e.id !== id);
+        if (editingEntryId === id) editingEntryId = null;
+        saveState();
+        render();
+      }
+
+      function saveNewEntry({ dateKey, inRaw, outRaw, allowOpen }) {
+        const now = Date.now();
+        const inParsed = parseTimeInput(inRaw);
+        if (!inParsed.ok) return { ok: false, error: `Clock In: ${inParsed.error}` };
+
+        let outParsed = null;
+        if (outRaw.trim()) {
+          outParsed = parseTimeInput(outRaw);
+          if (!outParsed.ok) return { ok: false, error: `Clock Out: ${outParsed.error}` };
+        } else if (!allowOpen) {
+          return { ok: false, error: "Please enter a Clock Out time for past entries." };
+        }
+
+        if (!outParsed && getActiveEntry()) {
+          return { ok: false, error: "You are already clocked in. Enter a Clock Out time or clock out first." };
+        }
+
+        const { startTs, endTs } = buildStartEndTimestamps(dateKey, inParsed, outParsed);
+        if (endTs === null && startTs > now) {
+          return { ok: false, error: "Clock-in time cannot be in the future while still clocked in." };
+        }
+        if (endTs !== null && endTs === startTs) {
+          return { ok: false, error: "Clock Out must be different from Clock In." };
+        }
+
+        const overlap = findOverlap(startTs, endTs, null, now);
+        if (overlap) {
+          const rangeText = `${formatClockTime(overlap.startTs)} – ${overlap.endTs ? formatClockTime(overlap.endTs) : "Now"}`;
+          return { ok: false, error: `Overlaps with existing entry (${rangeText}).` };
+        }
+
+        state.entries.push({
+          id: uid(),
+          dateKey,
+          startTs,
+          endTs
+        });
+        if (endTs === null) state.lastOvernightNotice = null;
+        saveState();
+        return { ok: true };
+      }
+
+      function saveEditedEntry(id, inRaw, outRaw) {
+        const entry = state.entries.find((e) => e.id === id);
+        if (!entry) return { ok: false, error: "Entry not found." };
+        const now = Date.now();
+
+        const origInText = formatClockTime(entry.startTs);
+        const origOutText = entry.endTs !== null ? formatClockTime(entry.endTs) : "";
+
+        let startTs = entry.startTs;
+        let endTs = entry.endTs;
+
+        // Preserve exact original timestamp if text wasn't modified
+        if (inRaw.trim() !== origInText || outRaw.trim() !== origOutText) {
+          const inParsed = parseTimeInput(inRaw);
+          if (!inParsed.ok) return { ok: false, error: `Clock In: ${inParsed.error}` };
+
+          let outParsed = null;
+          if (outRaw.trim()) {
+            outParsed = parseTimeInput(outRaw);
+            if (!outParsed.ok) return { ok: false, error: `Clock Out: ${outParsed.error}` };
+          } else {
+            const otherActive = state.entries.find((e) => e.endTs === null && e.id !== id);
+            if (otherActive) {
+              return { ok: false, error: "Another shift is currently clocked in. Enter a Clock Out time." };
+            }
+          }
+
+          const built = buildStartEndTimestamps(entry.dateKey, inParsed, outParsed);
+          startTs = built.startTs;
+          endTs = built.endTs;
+        }
+
+        if (endTs === null && startTs > now) {
+          return { ok: false, error: "Clock-in time cannot be in the future while still clocked in." };
+        }
+        if (endTs !== null && endTs === startTs) {
+          return { ok: false, error: "Clock Out must be different from Clock In." };
+        }
+
+        const overlap = findOverlap(startTs, endTs, id, now);
+        if (overlap) {
+          const rangeText = `${formatClockTime(overlap.startTs)} – ${overlap.endTs ? formatClockTime(overlap.endTs) : "Now"}`;
+          return { ok: false, error: `Overlaps with existing entry (${rangeText}).` };
+        }
+
+        entry.startTs = startTs;
+        entry.endTs = endTs;
+        saveState();
+        return { ok: true };
+      }
+
+      // ---------- CSV Export ----------
+      function exportCsv() {
+        const now = Date.now();
+        const sorted = state.entries.slice().sort((a, b) => a.startTs - b.startTs);
+        const dailyTotals = {};
+        for (const e of sorted) {
+          dailyTotals[e.dateKey] = (dailyTotals[e.dateKey] || 0) + getEntryDurationMs(e, now);
+        }
+
+        const rows = [
+          ["Date", "Clock In", "Clock Out", "Crosses Midnight", "Duration (Minutes)", "Duration (HH:MM)", "Daily Total (HH:MM)"]
+        ];
+
+        for (const e of sorted) {
+          const durMs = getEntryDurationMs(e, now);
+          const mins = (durMs / 60000).toFixed(2);
+          const inStr = formatClockTime(e.startTs);
+          const outStr = e.endTs === null ? "Active" : formatClockTime(e.endTs);
+          const mid = crossesMidnight(e) ? "Yes" : "No";
+          rows.push([
+            e.dateKey,
+            inStr,
+            outStr,
+            mid,
+            mins,
+            formatDurationHM(durMs),
+            formatDurationHM(dailyTotals[e.dateKey])
+          ]);
+        }
+
+        const csv = rows
+          .map((row) =>
+            row
+              .map((cell) => {
+                const s = String(cell);
+                return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+              })
+              .join(",")
+          )
+          .join("\r\n");
+
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `time-clock-export-${toDateKey(now)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      // ---------- Renderers ----------
+      function render() {
+        const now = Date.now();
+        renderHeader(now);
+        renderTabs();
+        renderToday(now);
+        if (state.activeTab === "history") renderHistory(now);
+        if (state.activeTab === "summary") renderSummary(now);
+        renderSettings();
+      }
+
+      function renderHeader(now) {
+        const d = new Date(now);
+        const dateStr = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+        document.getElementById("header-clock").textContent = `${dateStr} · ${formatClockTime(now, true)}`;
+
+        const active = getActiveEntry();
+        const pill = document.getElementById("status-pill");
+        const statusText = document.getElementById("status-text");
+        if (active) {
+          pill.classList.add("is-in");
+          statusText.textContent = `Clocked In · ${formatClockTime(active.startTs)}`;
+        } else {
+          pill.classList.remove("is-in");
+          statusText.textContent = "Clocked Out";
+        }
+      }
+
+      function renderTabs() {
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          const isActive = btn.dataset.tab === state.activeTab;
+          btn.classList.toggle("active", isActive);
+          btn.setAttribute("aria-selected", String(isActive));
+        });
+        document.querySelectorAll(".tab-panel").forEach((panel) => {
+          panel.classList.toggle("active", panel.id === `tab-${state.activeTab}`);
+        });
+      }
+
+      function renderToday(now) {
+        const todayKey = toDateKey(now);
+        const active = getActiveEntry();
+        const todayEntries = getTodayEntries(todayKey, active);
+
+        // Big Clock In / Out buttons
+        const btnIn = document.getElementById("btn-clock-in");
+        const btnOut = document.getElementById("btn-clock-out");
+        const subIn = document.getElementById("clock-in-sub");
+        const subOut = document.getElementById("clock-out-sub");
+
+        btnIn.disabled = Boolean(active);
+        btnOut.disabled = !active;
+        subIn.textContent = active ? `In since ${formatClockTime(active.startTs)}` : "Record current time";
+        subOut.textContent = active ? "End current shift" : "Not clocked in";
+
+        // Notices
+        const noticeArea = document.getElementById("today-notice-area");
+        const notices = [];
+        if (noticeMessage) {
+          notices.push(`<div class="notice"><span>${escapeHtml(noticeMessage)}</span><button type="button" class="btn btn-sm" id="dismiss-notice">Dismiss</button></div>`);
+        }
+        if (active && active.dateKey !== todayKey) {
+          notices.push(`<div class="notice overnight"><span>Overnight shift active — started ${escapeHtml(formatShortDate(active.dateKey))} at ${escapeHtml(formatClockTime(active.startTs))}.</span></div>`);
+        } else if (!active && state.lastOvernightNotice && toDateKey(state.lastOvernightNotice.endTs) === todayKey) {
+          const o = state.lastOvernightNotice;
+          const dur = formatDurationHM(o.endTs - o.startTs);
+          notices.push(`<div class="notice overnight"><span>Finished overnight shift (${escapeHtml(formatShortDate(o.dateKey))}, ${escapeHtml(formatClockTime(o.startTs))} – ${escapeHtml(formatClockTime(o.endTs))} · ${dur}) saved in History.</span><button type="button" class="btn btn-sm" id="dismiss-overnight">OK</button></div>`);
+        }
+        noticeArea.innerHTML = notices.join("");
+
+        // Totals & Target
+        const totalMs = todayEntries.reduce((sum, e) => sum + getEntryDurationMs(e, now), 0);
+        const targetHours = state.settings.targetHours;
+        const targetMs = targetHours * 3600000;
+        const reached = totalMs >= targetMs;
+        const remainingMs = Math.max(0, targetMs - totalMs);
+        const extraMs = Math.max(0, totalMs - targetMs);
+        const pct = Math.min(100, targetMs > 0 ? (totalMs / targetMs) * 100 : 100);
+
+        const summaryCard = document.getElementById("today-summary-card");
+        summaryCard.classList.toggle("target-reached", reached);
+
+        // Hero time with seconds when live
+        const totalDisplay = document.getElementById("today-total-display");
+        const hmText = formatDurationHM(totalMs);
+        if (active) {
+          const secPart = String(Math.floor((totalMs / 1000) % 60)).padStart(2, "0");
+          totalDisplay.innerHTML = `${escapeHtml(hmText)} <span class="hero-seconds">:${secPart}</span>`;
+        } else {
+          totalDisplay.textContent = hmText;
+        }
+
+        // Target reached banner & extra time
+        const reachedArea = document.getElementById("target-reached-area");
+        if (reached) {
+          const extraSec = active ? `:${String(Math.floor((extraMs / 1000) % 60)).padStart(2, "0")}` : "";
+          reachedArea.innerHTML = `
+            <div class="reached-banner">✓ ${escapeHtml(formatTargetHoursText(targetHours))} reached</div>
+            <div class="extra-pill tabular">Extra: +${escapeHtml(formatDurationHM(extraMs))}${extraSec}</div>
+          `;
+        } else {
+          reachedArea.innerHTML = "";
+        }
+
+        // Progress bar
+        document.getElementById("progress-label").textContent = `${Math.round(pct)}% of ${formatTargetHoursText(targetHours)} target`;
+        document.getElementById("progress-fraction").textContent = `${hmText} / ${formatTargetHoursShort(targetHours)}`;
+        document.getElementById("progress-fill").style.width = `${pct.toFixed(1)}%`;
+
+        // Stat boxes
+        const hitTs = computeTargetHitTs(todayEntries, targetMs);
+        const hitLabel = document.getElementById("target-hit-label");
+        const hitVal = document.getElementById("target-hit-value");
+        const hitSub = document.getElementById("target-hit-sub");
+
+        if (reached && hitTs !== null) {
+          hitLabel.textContent = "Target Reached At";
+          hitVal.textContent = formatClockTime(hitTs);
+          hitSub.textContent = toDateKey(hitTs) !== todayKey ? formatShortDate(toDateKey(hitTs)) : "Today";
+        } else if (active && hitTs !== null) {
+          hitLabel.textContent = "Target Hit Time";
+          hitVal.textContent = formatClockTime(hitTs);
+          const hitKey = toDateKey(hitTs);
+          hitSub.textContent = hitKey !== todayKey ? `Crosses midnight (${formatShortDate(hitKey)})` : "With no further breaks";
+        } else {
+          const projectedIfNow = now + remainingMs;
+          hitLabel.textContent = "Target Hit Time";
+          hitVal.textContent = formatClockTime(projectedIfNow);
+          const hitKey = toDateKey(projectedIfNow);
+          hitSub.textContent = hitKey !== todayKey ? `If clocked in now (${formatShortDate(hitKey)})` : "If you clock in now";
+        }
+
+        const remLabel = document.getElementById("remaining-label");
+        const remVal = document.getElementById("remaining-value");
+        const remSub = document.getElementById("remaining-sub");
+        if (reached) {
+          remLabel.textContent = "Extra Time";
+          remVal.textContent = `+${formatEntryDuration(extraMs)}`;
+          remSub.textContent = "Beyond target";
+        } else {
+          remLabel.textContent = "Time Remaining";
+          if (active && remainingMs > 0 && remainingMs < 60000) {
+            remVal.textContent = `${Math.ceil(remainingMs / 1000)}s`;
+          } else {
+            remVal.textContent = formatDurationHM(remainingMs);
+          }
+          remSub.textContent = active ? "Counting down live" : "Until target";
+        }
+
+        document.getElementById("target-setting-value").textContent = formatTargetHoursShort(targetHours);
+
+        // Today add form & entries (do not wipe active user typing on 1s tick!)
+        renderTodayEntriesList(todayEntries, now);
+      }
+
+      function renderTodayEntriesList(entries, now) {
+        const listEl = document.getElementById("today-entries-list");
+        // Skip overwriting while user is actively editing an entry inside this container
+        if (editingEntryId && listEl.contains(document.activeElement)) {
+          // Only update live duration text if any
+          const activeRow = listEl.querySelector(`.entry-row.is-active .entry-duration`);
+          const active = entries.find((e) => e.endTs === null);
+          if (activeRow && active) {
+            activeRow.textContent = formatEntryDuration(getEntryDurationMs(active, now));
+          }
+          return;
+        }
+
+        if (entries.length === 0) {
+          listEl.innerHTML = `<div class="empty-state">No entries for today yet. Tap <strong>Clock In</strong> or <strong>+ Type Time</strong> to start.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = buildEntriesHtml(entries, now);
+      }
+
+      function buildEntriesHtml(entries, now) {
+        const parts = [];
+        for (let i = 0; i < entries.length; i++) {
+          const e = entries[i];
+          if (i > 0) {
+            const prev = entries[i - 1];
+            if (prev.endTs !== null && e.startTs > prev.endTs) {
+              const breakMs = e.startTs - prev.endTs;
+              parts.push(`<div class="break-divider tabular">Break · ${escapeHtml(formatEntryDuration(breakMs))}</div>`);
+            }
+          }
+
+          if (editingEntryId === e.id) {
+            parts.push(buildInlineEditHtml(e));
+            continue;
+          }
+
+          const isActive = e.endTs === null;
+          const durMs = getEntryDurationMs(e, now);
+          const inText = formatClockTime(e.startTs);
+          const outText = isActive ? "Now" : formatClockTime(e.endTs);
+          const overnight = crossesMidnight(e);
+
+          parts.push(`
+            <div class="entry-row ${isActive ? "is-active" : ""}" data-entry-id="${escapeHtml(e.id)}">
+              <div class="entry-main">
+                <div class="entry-times tabular">
+                  <span>${escapeHtml(inText)} – ${escapeHtml(outText)}</span>
+                  ${isActive ? `<span class="badge badge-live">Active</span>` : ""}
+                  ${overnight ? `<span class="badge badge-overnight">Next day</span>` : ""}
+                </div>
+              </div>
+              <div class="entry-right">
+                <span class="entry-duration tabular">${escapeHtml(formatEntryDuration(durMs))}</span>
+                <div class="entry-btns">
+                  <button type="button" class="btn btn-sm" data-action="edit" data-id="${escapeHtml(e.id)}">Edit</button>
+                  <button type="button" class="btn btn-sm btn-danger" data-action="delete" data-id="${escapeHtml(e.id)}">Delete</button>
+                </div>
+              </div>
+            </div>
+          `);
+        }
+        return parts.join("");
+      }
+
+      function buildInlineEditHtml(e) {
+        const inVal = formatClockTime(e.startTs);
+        const outVal = e.endTs === null ? "" : formatClockTime(e.endTs);
+        const hint = state.settings.use24h ? "e.g. 14:06" : "e.g. 10:06 AM";
+        return `
+          <form class="entry-form" data-edit-form="${escapeHtml(e.id)}">
+            <div class="form-grid">
+              <div class="field">
+                <label>Clock In (${escapeHtml(formatShortDate(e.dateKey))})</label>
+                <input type="text" class="input tabular" name="inTime" value="${escapeHtml(inVal)}" placeholder="${hint}" required />
+              </div>
+              <div class="field">
+                <label>Clock Out (blank = active)</label>
+                <input type="text" class="input tabular" name="outTime" value="${escapeHtml(outVal)}" placeholder="Leave blank if still in" />
+              </div>
+            </div>
+            <div class="form-preview" data-preview></div>
+            <div class="form-error" data-error></div>
+            <div class="form-actions">
+              <button type="button" class="btn btn-sm" data-action="cancel-edit">Cancel</button>
+              <button type="submit" class="btn btn-sm btn-primary">Save</button>
+            </div>
+          </form>
+        `;
+      }
+
+      function renderAddTodayForm() {
+        const wrap = document.getElementById("add-today-form-wrap");
+        if (!addingToday) {
+          wrap.style.display = "none";
+          wrap.innerHTML = "";
+          return;
+        }
+        const hint = state.settings.use24h ? "e.g. 10:06 or 14:06" : "e.g. 10:06 AM or 2:06 PM";
+        wrap.style.display = "block";
+        wrap.innerHTML = `
+          <form class="entry-form" id="add-today-form">
+            <div class="form-grid">
+              <div class="field">
+                <label for="add-today-in">Clock In</label>
+                <input type="text" id="add-today-in" class="input tabular" name="inTime" placeholder="${hint}" required />
+              </div>
+              <div class="field">
+                <label for="add-today-out">Clock Out (optional)</label>
+                <input type="text" id="add-today-out" class="input tabular" name="outTime" placeholder="Blank = still clocked in" />
+              </div>
+            </div>
+            <div class="form-hint">If Clock Out is earlier than Clock In (e.g. 10:00 PM to 2:00 AM), it counts across midnight.</div>
+            <div class="form-preview" data-preview></div>
+            <div class="form-error" data-error></div>
+            <div class="form-actions">
+              <button type="button" class="btn btn-sm" id="cancel-add-today">Cancel</button>
+              <button type="submit" class="btn btn-sm btn-primary">Add Entry</button>
+            </div>
+          </form>
+        `;
+      }
+
+      function renderAddHistoryForm(now) {
+        const wrap = document.getElementById("add-history-form-wrap");
+        if (!addingHistory) {
+          wrap.style.display = "none";
+          wrap.innerHTML = "";
+          return;
+        }
+        const yesterday = addDaysToKey(toDateKey(now), -1);
+        const hint = state.settings.use24h ? "14:06" : "10:06 AM";
+        wrap.style.display = "block";
+        wrap.innerHTML = `
+          <form class="entry-form" id="add-history-form" style="margin-bottom: 0;">
+            <div class="form-grid three">
+              <div class="field">
+                <label for="hist-date">Date</label>
+                <input type="date" id="hist-date" class="input" name="dateKey" value="${yesterday}" max="${yesterday}" required />
+              </div>
+              <div class="field">
+                <label for="hist-in">Clock In</label>
+                <input type="text" id="hist-in" class="input tabular" name="inTime" placeholder="${hint}" required />
+              </div>
+              <div class="field">
+                <label for="hist-out">Clock Out</label>
+                <input type="text" id="hist-out" class="input tabular" name="outTime" placeholder="${hint}" required />
+              </div>
+            </div>
+            <div class="form-preview" data-preview></div>
+            <div class="form-error" data-error></div>
+            <div class="form-actions">
+              <button type="button" class="btn btn-sm" id="cancel-add-history">Cancel</button>
+              <button type="submit" class="btn btn-sm btn-primary">Save Past Entry</button>
+            </div>
+          </form>
+        `;
+      }
+
+      function renderHistory(now) {
+        const listEl = document.getElementById("history-list");
+        if (editingEntryId && listEl.contains(document.activeElement)) return;
+
+        const todayKey = toDateKey(now);
+        const active = getActiveEntry();
+        const pastEntries = state.entries.filter(
+          (e) => e.dateKey < todayKey && (!active || e.id !== active.id)
+        );
+
+        const byDay = new Map();
+        for (const e of pastEntries) {
+          if (!byDay.has(e.dateKey)) byDay.set(e.dateKey, []);
+          byDay.get(e.dateKey).push(e);
+        }
+
+        const keys = Array.from(byDay.keys()).sort((a, b) => (a > b ? -1 : 1));
+        const targetMs = state.settings.targetHours * 3600000;
+
+        document.getElementById("history-subtitle").textContent =
+          keys.length === 0
+            ? "No past days recorded yet"
+            : `${keys.length} past ${keys.length === 1 ? "day" : "days"} recorded`;
+
+        if (keys.length === 0) {
+          listEl.innerHTML = `<div class="card"><div class="empty-state">No past days yet. Completed days from previous dates will appear here.</div></div>`;
+          return;
+        }
+
+        listEl.innerHTML = keys
+          .map((key) => {
+            const entries = byDay.get(key).slice().sort((a, b) => a.startTs - b.startTs);
+            const totalMs = entries.reduce((sum, e) => sum + getEntryDurationMs(e, now), 0);
+            const met = totalMs >= targetMs;
+            return `
+              <div class="card">
+                <div class="history-day-header">
+                  <div class="history-day-title">${escapeHtml(formatDateHeading(key))}</div>
+                  <div class="history-day-total tabular">
+                    ${met ? `<span class="badge badge-target">✓ Target met</span>` : ""}
+                    <span>${escapeHtml(formatDurationHM(totalMs))}</span>
+                  </div>
+                </div>
+                <div class="entries-list">
+                  ${buildEntriesHtml(entries, now)}
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      function renderSummary(now) {
+        const todayKey = toDateKey(now);
+        const todayDate = dateFromKey(todayKey);
+        const weekStartSetting = state.settings.weekStartsOn; // 1 Mon or 0 Sun
+        const dayOfWeek = todayDate.getDay();
+        const diffToStart = (dayOfWeek - weekStartSetting + 7) % 7;
+        const weekStartKey = addDaysToKey(todayKey, -diffToStart);
+        const weekEndKey = addDaysToKey(weekStartKey, 6);
+        const monthPrefix = todayKey.slice(0, 7); // YYYY-MM
+
+        const targetMs = state.settings.targetHours * 3600000;
+        const dayTotals = new Map();
+        for (const e of state.entries) {
+          const dur = getEntryDurationMs(e, now);
+          dayTotals.set(e.dateKey, (dayTotals.get(e.dateKey) || 0) + dur);
+        }
+
+        let weekMs = 0;
+        let weekDaysWorked = 0;
+        let weekTargetMet = 0;
+        for (let i = 0; i < 7; i++) {
+          const k = addDaysToKey(weekStartKey, i);
+          const ms = dayTotals.get(k) || 0;
+          if (ms > 0) weekDaysWorked++;
+          if (ms >= targetMs) weekTargetMet++;
+          weekMs += ms;
+        }
+
+        let monthMs = 0;
+        let monthDaysWorked = 0;
+        let monthTargetMet = 0;
+        for (const [k, ms] of dayTotals.entries()) {
+          if (k.startsWith(monthPrefix)) {
+            monthMs += ms;
+            if (ms > 0) monthDaysWorked++;
+            if (ms >= targetMs) monthTargetMet++;
+          }
+        }
+
+        document.getElementById("summary-week-total").textContent = formatDurationHM(weekMs);
+        document.getElementById("summary-week-meta").textContent =
+          `${formatShortDate(weekStartKey)} – ${formatShortDate(weekEndKey)} · ${weekDaysWorked} ${weekDaysWorked === 1 ? "day" : "days"} worked · ${weekTargetMet} target met`;
+
+        const monthName = todayDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+        const avgMonthMs = monthDaysWorked > 0 ? monthMs / monthDaysWorked : 0;
+        document.getElementById("summary-month-total").textContent = formatDurationHM(monthMs);
+        document.getElementById("summary-month-meta").textContent =
+          `${monthName} · ${monthDaysWorked} ${monthDaysWorked === 1 ? "day" : "days"} worked · avg ${formatDurationHM(avgMonthMs)}/day`;
+
+        document.getElementById("summary-target-note").textContent =
+          `Target: ${formatTargetHoursShort(state.settings.targetHours)}/day`;
+
+        // 7-day bar chart
+        const dayNamesSun = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+        let maxMs = targetMs;
+        for (let i = 0; i < 7; i++) {
+          const ms = dayTotals.get(addDaysToKey(weekStartKey, i)) || 0;
+          if (ms > maxMs) maxMs = ms;
+        }
+        if (maxMs <= 0) maxMs = 3600000;
+
+        const chartCols = [];
+        for (let i = 0; i < 7; i++) {
+          const k = addDaysToKey(weekStartKey, i);
+          const ms = dayTotals.get(k) || 0;
+          const d = dateFromKey(k);
+          const label = dayNamesSun[d.getDay()];
+          const hPct = Math.max(ms > 0 ? 4 : 0, Math.round((ms / maxMs) * 100));
+          const met = ms >= targetMs;
+          const valText = ms > 0 ? formatDurationHM(ms).replace(" ", "") : "";
+          chartCols.push(`
+            <div class="chart-col ${k === todayKey ? "is-today" : ""}">
+              <div class="chart-val tabular">${escapeHtml(valText)}</div>
+              <div class="chart-bar-wrap" title="${escapeHtml(formatDateHeading(k))}: ${escapeHtml(formatDurationHM(ms))}">
+                <div class="chart-bar ${met ? "met" : ""}" style="height: ${hPct}%;"></div>
+              </div>
+              <div class="chart-day">${label}</div>
+            </div>
+          `);
+        }
+        document.getElementById("week-chart").innerHTML = chartCols.join("");
+      }
+
+      function renderSettings() {
+        const targetInput = document.getElementById("setting-target-hours");
+        if (document.activeElement !== targetInput) {
+          targetInput.value = state.settings.targetHours;
+        }
+
+        document.querySelectorAll(".preset-btn").forEach((btn) => {
+          btn.classList.toggle("active", Number(btn.dataset.preset) === state.settings.targetHours);
+        });
+
+        document.getElementById("fmt-12h").classList.toggle("active", !state.settings.use24h);
+        document.getElementById("fmt-24h").classList.toggle("active", state.settings.use24h);
+
+        document.getElementById("wk-mon").classList.toggle("active", state.settings.weekStartsOn === 1);
+        document.getElementById("wk-sun").classList.toggle("active", state.settings.weekStartsOn === 0);
+
+        const count = state.entries.length;
+        document.getElementById("export-desc").textContent =
+          count === 0
+            ? "No entries recorded yet."
+            : `Download ${count} recorded ${count === 1 ? "entry" : "entries"} as a spreadsheet-ready CSV file.`;
+      }
+
+      // ---------- Live Form Preview ----------
+      function updateFormPreview(formEl, dateKey) {
+        const previewEl = formEl.querySelector("[data-preview]");
+        const errorEl = formEl.querySelector("[data-error]");
+        if (errorEl) errorEl.textContent = "";
+        if (!previewEl) return;
+
+        const inVal = formEl.elements.inTime.value;
+        const outVal = formEl.elements.outTime.value;
+        if (!inVal.trim()) {
+          previewEl.textContent = "";
+          return;
+        }
+        const inP = parseTimeInput(inVal);
+        if (!inP.ok) {
+          previewEl.textContent = "";
+          return;
+        }
+        if (!outVal.trim()) {
+          const startTs = dateFromKey(dateKey, inP.hours, inP.minutes, inP.seconds).getTime();
+          previewEl.textContent = `Clock in at ${formatClockTime(startTs)} (active shift)`;
+          return;
+        }
+        const outP = parseTimeInput(outVal);
+        if (!outP.ok) {
+          previewEl.textContent = "";
+          return;
+        }
+        const { startTs, endTs, crossesMidnight: cm } = buildStartEndTimestamps(dateKey, inP, outP);
+        const dur = formatEntryDuration(endTs - startTs);
+        previewEl.textContent = `${formatClockTime(startTs)} – ${formatClockTime(endTs)}${cm ? " (next day)" : ""} · ${dur}`;
+      }
+
+      // ---------- Event Listeners ----------
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.activeTab = btn.dataset.tab;
+          editingEntryId = null;
+          saveState();
+          render();
+        });
+      });
+
+      document.getElementById("btn-clock-in").addEventListener("click", clockInNow);
+      document.getElementById("btn-clock-out").addEventListener("click", clockOutNow);
+
+      document.getElementById("btn-goto-settings").addEventListener("click", () => {
+        state.activeTab = "settings";
+        saveState();
+        render();
+      });
+
+      document.getElementById("today-notice-area").addEventListener("click", (e) => {
+        if (e.target.id === "dismiss-notice") {
+          noticeMessage = null;
+          render();
+        } else if (e.target.id === "dismiss-overnight") {
+          state.lastOvernightNotice = null;
+          saveState();
+          render();
+        }
+      });
+
+      // Toggle add forms
+      document.getElementById("btn-toggle-add-today").addEventListener("click", () => {
+        addingToday = !addingToday;
+        editingEntryId = null;
+        renderAddTodayForm();
+        if (addingToday) {
+          document.getElementById("add-today-in")?.focus();
+        }
+      });
+
+      document.getElementById("btn-toggle-add-history").addEventListener("click", () => {
+        addingHistory = !addingHistory;
+        editingEntryId = null;
+        renderAddHistoryForm(Date.now());
+        if (addingHistory) {
+          document.getElementById("hist-in")?.focus();
+        }
+      });
+
+      // Add Today form events
+      document.getElementById("add-today-form-wrap").addEventListener("input", (e) => {
+        const form = e.target.closest("form");
+        if (form) updateFormPreview(form, toDateKey(Date.now()));
+      });
+
+      document.getElementById("add-today-form-wrap").addEventListener("click", (e) => {
+        if (e.target.id === "cancel-add-today") {
+          addingToday = false;
+          renderAddTodayForm();
+        }
+      });
+
+      document.getElementById("add-today-form-wrap").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const res = saveNewEntry({
+          dateKey: toDateKey(Date.now()),
+          inRaw: form.elements.inTime.value,
+          outRaw: form.elements.outTime.value,
+          allowOpen: true
+        });
+        if (!res.ok) {
+          form.querySelector("[data-error]").textContent = res.error;
+          return;
+        }
+        addingToday = false;
+        renderAddTodayForm();
+        render();
+      });
+
+      // Add History form events
+      document.getElementById("add-history-form-wrap").addEventListener("input", (e) => {
+        const form = e.target.closest("form");
+        if (form && form.elements.dateKey.value) {
+          updateFormPreview(form, form.elements.dateKey.value);
+        }
+      });
+
+      document.getElementById("add-history-form-wrap").addEventListener("click", (e) => {
+        if (e.target.id === "cancel-add-history") {
+          addingHistory = false;
+          renderAddHistoryForm(Date.now());
+        }
+      });
+
+      document.getElementById("add-history-form-wrap").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const dateKey = form.elements.dateKey.value;
+        if (!dateKey || dateKey >= toDateKey(Date.now())) {
+          form.querySelector("[data-error]").textContent = "Choose a past date before today.";
+          return;
+        }
+        const res = saveNewEntry({
+          dateKey,
+          inRaw: form.elements.inTime.value,
+          outRaw: form.elements.outTime.value,
+          allowOpen: false
+        });
+        if (!res.ok) {
+          form.querySelector("[data-error]").textContent = res.error;
+          return;
+        }
+        addingHistory = false;
+        renderAddHistoryForm(Date.now());
+        render();
+      });
+
+      // Delegated Edit / Delete / Save on Today & History lists
+      function attachListDelegation(containerId) {
+        const container = document.getElementById(containerId);
+
+        container.addEventListener("click", (e) => {
+          const btn = e.target.closest("button[data-action]");
+          if (!btn) return;
+          const action = btn.dataset.action;
+          const id = btn.dataset.id;
+
+          if (action === "edit") {
+            editingEntryId = id;
+            addingToday = false;
+            addingHistory = false;
+            renderAddTodayForm();
+            renderAddHistoryForm(Date.now());
+            render();
+            const form = container.querySelector(`form[data-edit-form="${id}"]`);
+            form?.elements.inTime?.focus();
+          } else if (action === "cancel-edit") {
+            editingEntryId = null;
+            render();
+          } else if (action === "delete") {
+            deleteEntry(id);
+          }
+        });
+
+        container.addEventListener("input", (e) => {
+          const form = e.target.closest("form[data-edit-form]");
+          if (!form) return;
+          const entry = state.entries.find((item) => item.id === form.dataset.editForm);
+          if (entry) updateFormPreview(form, entry.dateKey);
+        });
+
+        container.addEventListener("submit", (e) => {
+          const form = e.target.closest("form[data-edit-form]");
+          if (!form) return;
+          e.preventDefault();
+          const id = form.dataset.editForm;
+          const res = saveEditedEntry(id, form.elements.inTime.value, form.elements.outTime.value);
+          if (!res.ok) {
+            form.querySelector("[data-error]").textContent = res.error;
+            return;
+          }
+          editingEntryId = null;
+          render();
+        });
+      }
+
+      attachListDelegation("today-entries-list");
+      attachListDelegation("history-list");
+
+      // Settings events
+      document.getElementById("setting-target-hours").addEventListener("change", (e) => {
+        const val = Number(e.target.value);
+        state.settings.targetHours = clampTargetHours(val);
+        e.target.value = state.settings.targetHours;
+        saveState();
+        render();
+      });
+
+      document.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.settings.targetHours = Number(btn.dataset.preset);
+          saveState();
+          render();
+        });
+      });
+
+      document.getElementById("fmt-12h").addEventListener("click", () => {
+        state.settings.use24h = false;
+        saveState();
+        render();
+      });
+
+      document.getElementById("fmt-24h").addEventListener("click", () => {
+        state.settings.use24h = true;
+        saveState();
+        render();
+      });
+
+      document.getElementById("wk-mon").addEventListener("click", () => {
+        state.settings.weekStartsOn = 1;
+        saveState();
+        render();
+      });
+
+      document.getElementById("wk-sun").addEventListener("click", () => {
+        state.settings.weekStartsOn = 0;
+        saveState();
+        render();
+      });
+
+      document.getElementById("btn-export-csv").addEventListener("click", exportCsv);
+
+      // Clear Data Modal
+      const confirmModal = document.getElementById("confirm-modal");
+      document.getElementById("btn-clear-data").addEventListener("click", () => {
+        confirmModal.classList.add("open");
+      });
+      document.getElementById("modal-cancel").addEventListener("click", () => {
+        confirmModal.classList.remove("open");
+      });
+      confirmModal.addEventListener("click", (e) => {
+        if (e.target === confirmModal) confirmModal.classList.remove("open");
+      });
+      document.getElementById("modal-confirm").addEventListener("click", () => {
+        state.entries = [];
+        state.lastOvernightNotice = null;
+        editingEntryId = null;
+        noticeMessage = null;
+        saveState();
+        confirmModal.classList.remove("open");
+        render();
+      });
+
+      // Live tick every second
+      render();
+      setInterval(() => {
+        const now = Date.now();
+        renderHeader(now);
+        if (state.activeTab === "today") {
+          renderToday(now);
+        } else if (state.activeTab === "summary" && getActiveEntry()) {
+          renderSummary(now);
+        }
+      }, 1000);
+    })();
+  </script>
+</body>
+</html>
