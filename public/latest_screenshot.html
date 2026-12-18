@@ -51,6 +51,16 @@
   .ph { color: var(--muted); text-align: center; padding: 2rem; line-height: 1.6; }
   #view.single { grid-template-columns: 1fr; }
   #view.single .pane:not(.active) { display: none; }
+  #desk { flex: 1; min-height: 0; overflow: auto; display: none; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: max-content; gap: 0.5rem; padding: 0.5rem; }
+  #desk.open { display: grid; }
+  #desk.open ~ #view { display: none; }
+  #desk figure { cursor: pointer; min-width: 0; }
+  #desk img { width: 100%; height: 140px; object-fit: contain; background: #1a1a1a; border-radius: 6px; }
+  #desk figcaption { font-size: 0.75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #desk .ph { grid-column: 1 / -1; }
+  #full { position: fixed; inset: 0; z-index: 20; display: none; background: #000; }
+  #full.open { display: flex; align-items: center; justify-content: center; }
+  #full img { max-width: 100%; max-height: 100%; object-fit: contain; }
   @media (max-width: 700px) { #view { grid-template-columns: 1fr; grid-auto-rows: 1fr; } }
 </style>
 </head>
@@ -58,10 +68,12 @@
 <div class="bar">
   <button id="dbxBtn">Dropbox: Sign In</button>
   <span id="status">Not connected</span>
+  <button id="reloadBtn" title="Get the images from Dropbox again">Reload</button>
   <button id="prevBtn" title="Left arrow">&#9664;</button>
   <button id="nextBtn" title="Right arrow">&#9654;</button>
   <button id="modeBtn">Both</button>
   <button id="zoomBtn">Actual size</button>
+  <button id="deskBtn" title="Images on the top level of the Mac's Desktop">Desktop</button>
   <button id="ccBtn" title="Ask OpenAI about the Claude Code session you are on">Ask</button>
 </div>
 <div id="cc">
@@ -78,6 +90,8 @@
   <div class="done-top"><span>Claude sessions</span><span class="now" id="nowClock"></span></div>
   <div id="doneRows"><div class="srow"><span class="stext">Nothing reported yet</span></div></div>
 </div>
+<div id="desk"></div>
+<div id="full"><img id="fullImg" alt=""></div>
 <div id="view" class="single">
   <div class="pane" id="pane1"><div class="pane-head"><span>Slot 1</span><span class="badge">NEWEST</span><span class="when"></span></div><div class="pane-body"><div class="ph">Sign in to Dropbox. Press <b>Caps + 0</b> on the Mac to send a screenshot (alternates slot 1 / 2).</div></div></div>
   <div class="pane" id="pane2"><div class="pane-head"><span>Slot 2</span><span class="badge">NEWEST</span><span class="when"></span></div><div class="pane-body"><div class="ph">Waiting for second screenshot.</div></div></div>
@@ -386,6 +400,91 @@
     s.el.querySelector('.when').textContent = s.modified.toLocaleTimeString();
     return true;
   }
+
+  // ---- Desktop view: top-level images of the Mac's Desktop, copied here by ~/bin/desktop_push.sh ----
+  const DESK_DIR = '/vercel/desktop';
+  const desk = document.getElementById('desk');
+  const deskFiles = new Map();          // file id -> { hash, url }
+  let deskShown = null;                 // what is on screen, to skip needless redraws
+  let deskBusy = false;
+
+  async function pollDesk() {
+    if (deskBusy || !token() || !desk.classList.contains('open')) return;
+    deskBusy = true;
+    try {
+      const json = { 'Content-Type': 'application/json' };
+      let r = await dbx('https://api.dropboxapi.com/2/files/list_folder', json, JSON.stringify({ path: DESK_DIR }));
+      let entries = [];
+      if (r.status !== 409) {                   // 409: nothing has been copied yet
+        if (!r.ok) throw new Error('Dropbox error ' + r.status);
+        let d = await r.json();
+        entries = d.entries;
+        while (d.has_more) {
+          r = await dbx('https://api.dropboxapi.com/2/files/list_folder/continue', json, JSON.stringify({ cursor: d.cursor }));
+          if (!r.ok) throw new Error('Dropbox error ' + r.status);
+          d = await r.json();
+          entries = entries.concat(d.entries);
+        }
+      }
+      const files = entries.filter(e => e['.tag'] === 'file')
+        .sort((a, b) => b.client_modified.localeCompare(a.client_modified));
+      for (const e of files) {
+        const cur = deskFiles.get(e.id);
+        if (cur && cur.hash === e.content_hash) continue;
+        // download by id: macOS file names can hold characters a header cannot carry
+        const dl = await dbx('https://content.dropboxapi.com/2/files/download', { 'Dropbox-API-Arg': JSON.stringify({ path: e.id }) });
+        if (!dl.ok) continue;
+        if (cur) URL.revokeObjectURL(cur.url);
+        deskFiles.set(e.id, { hash: e.content_hash, url: URL.createObjectURL(await dl.blob()) });
+      }
+      const ids = new Set(files.map(e => e.id));
+      deskFiles.forEach((f, id) => { if (!ids.has(id)) { URL.revokeObjectURL(f.url); deskFiles.delete(id); } });
+
+      const shown = files.filter(e => deskFiles.has(e.id));
+      const key = JSON.stringify(shown.map(e => [e.id, e.name, e.content_hash]));
+      if (key === deskShown) return;
+      deskShown = key;
+      desk.innerHTML = '';
+      if (!shown.length) { const p = span('ph', 'No images on the Desktop.'); desk.appendChild(p); return; }
+      shown.forEach(e => {
+        const fig = document.createElement('figure');
+        const img = document.createElement('img');
+        img.src = deskFiles.get(e.id).url;
+        img.alt = e.name;
+        const cap = document.createElement('figcaption');
+        cap.textContent = e.name;
+        fig.appendChild(img);
+        fig.appendChild(cap);
+        fig.addEventListener('click', () => {
+          document.getElementById('fullImg').src = img.src;
+          document.getElementById('full').classList.add('open');
+        });
+        desk.appendChild(fig);
+      });
+    } finally {
+      deskBusy = false;
+    }
+  }
+
+  document.getElementById('reloadBtn').addEventListener('click', async () => {
+    if (!token()) { setStatus('Sign in to Dropbox first'); return; }
+    setStatus('Reloading\u2026');
+    SLOTS.forEach(s => { s.hash = null; });       // forget what we have, so it is downloaded again
+    deskFiles.forEach(f => { f.hash = null; });
+    deskShown = null;
+    try { await pollDesk(); } catch (e) { setStatus(e.message); return; }
+    await poll();
+  });
+
+  document.getElementById('full').addEventListener('click', e => e.currentTarget.classList.remove('open'));
+  document.getElementById('deskBtn').addEventListener('click', e => {
+    const open = desk.classList.toggle('open');
+    e.target.textContent = open ? 'Screenshots' : 'Desktop';
+    if (open) {
+      if (!token()) { desk.innerHTML = ''; desk.appendChild(span('ph', 'Sign in to Dropbox first.')); deskShown = null; }
+      else pollDesk().catch(err => setStatus(err.message));
+    }
+  });
 
   async function poll() {
     if (polling || !token()) return;
