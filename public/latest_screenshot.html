@@ -58,6 +58,9 @@
   #desk img { width: 100%; height: 140px; object-fit: contain; background: #1a1a1a; border-radius: 6px; }
   #desk figcaption { font-size: 0.75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #desk .ph { grid-column: 1 / -1; }
+  #desk .trash { display: block; margin-top: 0.25rem; width: 100%; background: #222; color: var(--fg); border: 1px solid #444; border-radius: 4px; padding: 0.3rem; cursor: pointer; }
+  #desk .trash:hover, #trashAllBtn:hover { border-color: #ff6b6b !important; }
+  #trashAllBtn { display: none; }
   #full { position: fixed; inset: 0; z-index: 20; display: none; background: #000; }
   #full.open { display: flex; align-items: center; justify-content: center; }
   #full img { max-width: 100%; max-height: 100%; object-fit: contain; }
@@ -74,6 +77,7 @@
   <button id="modeBtn">Both</button>
   <button id="zoomBtn">Actual size</button>
   <button id="deskBtn" title="Images on the top level of the Mac's Desktop">Desktop</button>
+  <button id="trashAllBtn" title="Delete every image in this view from Dropbox">&#128465; Trash all</button>
   <button id="ccBtn" title="Ask OpenAI about the Claude Code session you are on">Ask</button>
 </div>
 <div id="cc">
@@ -407,6 +411,7 @@
   const deskFiles = new Map();          // file id -> { hash, url }
   let deskShown = null;                 // what is on screen, to skip needless redraws
   let deskBusy = false;
+  let deskList = [];                    // the files currently drawn
 
   async function pollDesk() {
     if (deskBusy || !token() || !desk.classList.contains('open')) return;
@@ -444,6 +449,7 @@
       const key = JSON.stringify(shown.map(e => [e.id, e.name, e.content_hash]));
       if (key === deskShown) return;
       deskShown = key;
+      deskList = shown;
       desk.innerHTML = '';
       if (!shown.length) { const p = span('ph', 'No images on the Desktop.'); desk.appendChild(p); return; }
       shown.forEach(e => {
@@ -455,6 +461,14 @@
         cap.textContent = e.name;
         fig.appendChild(img);
         fig.appendChild(cap);
+        const bin = document.createElement('button');
+        bin.className = 'trash';
+        bin.textContent = '\u{1F5D1} Trash';
+        bin.addEventListener('click', ev => {
+          ev.stopPropagation();                  // do not open the image
+          trash([e], 'Are you sure you want to delete "' + e.name + '" from Dropbox?');
+        });
+        fig.appendChild(bin);
         fig.addEventListener('click', () => {
           document.getElementById('fullImg').src = img.src;
           document.getElementById('full').classList.add('open');
@@ -476,10 +490,33 @@
     await poll();
   });
 
+  // Deletes the Dropbox copies only; the files on the Mac are not touched.
+  async function trash(list, question) {
+    if (!token()) { setStatus('Sign in to Dropbox first'); return; }
+    if (!list.length) { setStatus('Nothing to delete'); return; }
+    if (!window.confirm(question)) return;
+    let failed = 0;
+    setStatus('Deleting\u2026');
+    for (const f of list) {
+      try {
+        const r = await dbx('https://api.dropboxapi.com/2/files/delete_v2', { 'Content-Type': 'application/json' }, JSON.stringify({ path: f.id }));
+        if (!r.ok && r.status !== 409) failed++;       // 409: already gone
+      } catch (err) { failed++; }
+    }
+    deskShown = null;
+    try { await pollDesk(); } catch (err) { setStatus(err.message); return; }
+    setStatus(failed ? 'Could not delete ' + failed + ' of ' + list.length : 'Deleted ' + list.length + ' from Dropbox');
+  }
+
+  document.getElementById('trashAllBtn').addEventListener('click', () => {
+    trash(deskList.slice(), 'Are you sure you want to delete all ' + deskList.length + ' image(s) from Dropbox?');
+  });
+
   document.getElementById('full').addEventListener('click', e => e.currentTarget.classList.remove('open'));
   document.getElementById('deskBtn').addEventListener('click', e => {
     const open = desk.classList.toggle('open');
     e.target.textContent = open ? 'Screenshots' : 'Desktop';
+    document.getElementById('trashAllBtn').style.display = open ? 'inline-block' : 'none';
     if (open) {
       if (!token()) { desk.innerHTML = ''; desk.appendChild(span('ph', 'Sign in to Dropbox first.')); deskShown = null; }
       else pollDesk().catch(err => setStatus(err.message));
